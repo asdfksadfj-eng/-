@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOID SURVIVOR</title>
+<style>
+  :root {
+    --bg: #090d18;
+    --panel: #111a2b;
+    --panel2: #17243a;
+    --line: #2b3a56;
+    --text: #edf3ff;
+    --muted: #9eacc5;
+    --cyan: #5de3e8;
+    --violet: #a78bfa;
+    --orange: #ffb86b;
+    --red: #ff6b7a;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Noto Sans KR", Arial, sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  #game-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: #10182b;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD Top */
+  #hud-top {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(9,13,24,0.85) 0%, rgba(9,13,24,0) 100%);
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 260px;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .bar-label { width: 34px; color: var(--text); }
+  .bar-track {
+    flex: 1;
+    height: 12px;
+    background: #1e293b;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-track.exp { height: 8px; }
+  #hp-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ff4d64, #ff6b7a);
+    transition: width 0.12s ease-out;
+  }
+  #shield-fill {
+    position: absolute;
+    top: 0; left: 0; height: 100%;
+    width: 0%;
+    background: rgba(167, 139, 250, 0.75);
+    border-right: 2px solid #ddd6fe;
+    transition: width 0.12s ease-out;
+  }
+  #exp-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #5de3e8);
+    transition: width 0.12s ease-out;
+  }
+  .center-stats {
+    text-align: center;
+    background: rgba(17, 26, 43, 0.8);
+    border: 1px solid var(--line);
+    padding: 8px 20px;
+    border-radius: 99px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    backdrop-filter: blur(4px);
+  }
+  .stat-item { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: 0.08em; }
+  .stat-item span { color: var(--cyan); font-size: 15px; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .right-stats {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #level-text { font-size: 16px; font-weight: 800; color: var(--text); letter-spacing: 0.06em; }
+  #shard-text { font-size: 13px; color: var(--orange); font-weight: 700; }
+
+  /* Boss Bar */
+  #boss-hud {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(520px, 85vw);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  #boss-name {
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-shadow: 0 0 10px rgba(255, 107, 122, 0.6);
+  }
+  .boss-track {
+    width: 100%;
+    height: 14px;
+    background: #141c2e;
+    border: 1px solid #6f334d;
+    border-radius: 7px;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(255, 107, 122, 0.25);
+  }
+  #boss-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #be123c, #ff6b7a);
+    transition: width 0.1s;
+  }
+
+  /* HUD Bottom */
+  #hud-bottom {
+    position: absolute;
+    bottom: 16px;
+    left: 24px;
+    right: 24px;
+    background: rgba(10, 16, 32, 0.88);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+  .slot-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .group-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #18263e;
+    border: 1px solid #354a6e;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #e2ecff;
+    font-weight: 600;
+  }
+  .badge.weapon { border-color: var(--cyan); color: #dffcff; }
+  .badge.passive { border-color: var(--violet); color: #ede9fe; }
+  .badge .lv { color: var(--cyan); font-weight: 800; }
+  .badge.passive .lv { color: var(--violet); }
+  .controls-hint {
+    font-size: 12px;
+    color: var(--cyan);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 13, 24, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 20;
+    padding: 24px;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+  .eyebrow {
+    color: var(--cyan);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.25em;
+    margin-bottom: 8px;
+  }
+  .title {
+    font-size: clamp(42px, 7vw, 72px);
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    margin: 0 0 12px;
+    line-height: 1;
+  }
+  .title span { color: var(--cyan); }
+  .subtitle {
+    color: #c2cee2;
+    max-width: 520px;
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+  .btn {
+    background: linear-gradient(135deg, #38bdf8, #5de3e8);
+    color: #07101f;
+    border: none;
+    padding: 14px 36px;
+    font-size: 16px;
+    font-weight: 800;
+    border-radius: 10px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    box-shadow: 0 8px 25px rgba(93, 227, 232, 0.35);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(93, 227, 232, 0.5);
+  }
+  .btn:active { transform: translateY(0); }
+
+  /* Upgrade Cards */
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(220px, 270px));
+    gap: 18px;
+    margin-top: 20px;
+  }
+  @media (max-width: 780px) {
+    .cards-row { grid-template-columns: 1fr; width: 100%; max-width: 340px; }
+    #hud-bottom { flex-direction: column; gap: 8px; align-items: flex-start; }
+    .controls-hint { display: none; }
+  }
+  .upgrade-card {
+    background: linear-gradient(145deg, #16243e, #0f1727);
+    border: 1px solid #35496b;
+    border-radius: 14px;
+    padding: 22px 18px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .upgrade-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--cyan);
+    box-shadow: 0 14px 32px rgba(93, 227, 232, 0.2);
+  }
+  .card-type {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--cyan);
+    margin-bottom: 8px;
+  }
+  .card-type.passive { color: var(--violet); }
+  .card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #1d2e4c;
+    border: 1px solid #3b5278;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #fff;
+    margin: 0 0 6px;
+  }
+  .card-lv {
+    font-size: 12px;
+    color: var(--orange);
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .card-desc {
+    font-size: 13px;
+    color: #b9c6db;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  /* Summary Box */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 130px);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .summary-box {
+    background: #111a2b;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .summary-box strong {
+    display: block;
+    font-size: 22px;
+    color: var(--cyan);
+    margin-bottom: 4px;
+  }
+  .summary-box small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud-top">
+    <div class="bars">
+      <div class="bar-row">
+        <span class="bar-label">HP</span>
+        <div class="bar-track">
+          <div id="hp-fill"></div>
+          <div id="shield-fill"></div>
+        </div>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">EXP</span>
+        <div class="bar-track exp">
+          <div id="exp-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="center-stats">
+      <div class="stat-item">TIME <span id="time-text">00:00</span></div>
+      <div class="stat-item">KILL <span id="kill-text">000</span></div>
+    </div>
+
+    <div class="right-stats">
+      <div id="level-text">LEVEL 01</div>
+      <div id="shard-text">VOID SHARD × 0</div>
+    </div>
+  </div>
+
+  <!-- Boss HP Bar -->
+  <div id="boss-hud">
+    <div id="boss-name">VOID OVERLORD · 공허 군주</div>
+    <div class="boss-track"><div id="boss-fill"></div></div>
+  </div>
+
+  <!-- Bottom HUD -->
+  <div id="hud-bottom">
+    <div class="slot-group" id="equipment-slots">
+      <span class="group-label">EQUIPMENT</span>
+      <span class="badge weapon">✦ ARC PULSE <span class="lv">Lv.1</span></span>
+    </div>
+    <div class="controls-hint">WASD / 방향키 이동 · SPACE 일시정지</div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="start-screen" class="overlay">
+    <div class="eyebrow">ROGUELIKE SURVIVAL ACTION</div>
+    <h1 class="title">VOID <span>SURVIVOR</span></h1>
+    <p class="subtitle">
+      끝없이 몰려오는 공허의 생명체 속에서 살아남아라.<br>
+      경험치 조각을 모아 능력을 강화하고, 2분 뒤 출현하는 <b>공허 군주</b>를 처치하세요.
+    </p>
+    <button class="btn" id="start-btn">출격 시작 (START)</button>
+  </div>
+
+  <!-- Level Up Screen -->
+  <div id="levelup-screen" class="overlay hidden">
+    <div class="eyebrow">SYSTEM UPGRADE</div>
+    <h2 class="title" style="font-size: 36px;">LEVEL <span>UP!</span></h2>
+    <p class="subtitle" style="margin-bottom: 10px;">강화할 능력을 하나 선택하세요.</p>
+    <div class="cards-row" id="upgrade-cards"></div>
+  </div>
+
+  <!-- Pause Screen -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="eyebrow">GAME PAUSED</div>
+    <h2 class="title" style="font-size: 42px;">일시 <span>정지</span></h2>
+    <p class="subtitle">SPACE 키를 누르거나 아래 버튼을 눌러 전투를 재개하세요.</p>
+    <button class="btn" id="resume-btn">계속하기 (RESUME)</button>
+  </div>
+
+  <!-- Game Over / Victory Screen -->
+  <div id="end-screen" class="overlay hidden">
+    <div class="eyebrow" id="end-eyebrow">MISSION FAILED</div>
+    <h2 class="title" id="end-title">SIGNAL <span>LOST</span></h2>
+    <p class="subtitle" id="end-desc">공허의 침식에 의해 탐사 기체가 파괴되었습니다.</p>
+    <div class="summary-grid">
+      <div class="summary-box"><strong id="res-time">00:00</strong><small>생존 시간</small></div>
+      <div class="summary-box"><strong id="res-kills">0</strong><small>처치한 적</small></div>
+      <div class="summary-box"><strong id="res-level">1</strong><small>달성 레벨</small></div>
+    </div>
+    <button class="btn" id="restart-btn">다시 도전 (RETRY)</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Audio Synthesizer (Web Audio API - No external assets needed)
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTone(freq, type, duration, vol = 0.08, slideFreq = null) {
+    if (!audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideFreq) {
+        osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  // Resize canvas
+  let width = 0, height = 0;
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Game Constants & State
+  const BOSS_SPAWN_TIME = 120; // 2 minutes (120 seconds)
+  let state = 'START'; // START, PLAYING, LEVELUP, PAUSED, GAMEOVER, VICTORY
+  let lastTime = 0;
+  let elapsedTime = 0;
+  let kills = 0;
+  let shardsCollected = 0;
+  let screenShake = 0;
+  let bossSpawned = false;
+  let bossDefeated = false;
+
+  // Input
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') {
+      if (state === 'PLAYING') setPaused(true);
+      else if (state === 'PAUSED') setPaused(false);
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Entities
+  let player = {};
+  let bullets = [];
+  let enemyBullets = [];
+  let enemies = [];
+  let gems = [];
+  let particles = [];
+  let floatingTexts = [];
+  let landmarks = [];
+
+  // Upgrade Definitions
+  const UPGRADES = [
+    {
+      id: 'arc_pulse',
+      type: 'WEAPON',
+      icon: '✦',
+      name: '아크 펄스 강화',
+      maxLv: 6,
+      getDesc: (lv) => lv === 0
+        ? '가장 가까운 적에게 에너지 투사체를 발사합니다.'
+        : `투사체 수 +1 및 공격력/속도가 증가합니다. (Lv.${lv} → Lv.${lv+1})`
+    },
+    {
+      id: 'void_ring',
+      type: 'WEAPON',
+      icon: '◎',
+      name: '보이드 링',
+      maxLv: 5,
+      getDesc: (lv) => lv === 0
+        ? '플레이어 주변에 지속 피해를 주는 공허 파동 영역을 생성합니다.'
+        : `공허 링의 범위와 지속 피해량이 증가합니다. (Lv.${lv} → Lv.${lv+1})`
+    },
+    {
+      id: 'overcharge',
+      type: 'PASSIVE',
+      icon: '⚡',
+      name: '과충전 (HASTE)',
+      maxLv: 5,
+      getDesc: (lv) => `모든 무기의 공격 속도가 15% 빨라집니다. (Lv.${lv} → Lv.${lv+1})`
+    },
+    {
+      id: 'energy_shield',
+      type: 'PASSIVE',
+      icon: '◈',
+      name: '에너지 실드',
+      maxLv: 5,
+      getDesc: (lv) => lv === 0
+        ? '일정 피해를 흡수하고 주기적으로 재생되는 보호막을 얻습니다.'
+        : `최대 보호막 +25 및 보호막 재생 속도가 증가합니다. (Lv.${lv} → Lv.${lv+1})`
+    },
+    {
+      id: 'magnet',
+      type: 'PASSIVE',
+      icon: '✧',
+      name: '마그넷 코어',
+      maxLv: 4,
+      getDesc: (lv) => `경험치 조각 획득 반경과 이동 속도가 증가합니다. (Lv.${lv} → Lv.${lv+1})`
+    },
+    {
+      id: 'repair',
+      type: 'PASSIVE',
+      icon: '✚',
+      name: '선체 긴급 수복',
+      maxLv: 99,
+      getDesc: () => '최대 체력을 +15 늘리고 체력을 40% 즉시 회복합니다.'
+    }
+  ];
+
+  function resetGame() {
+    elapsedTime = 0;
+    kills = 0;
+    shardsCollected = 0;
+    screenShake = 0;
+    bossSpawned = false;
+    bossDefeated = false;
+
+    player = {
+      x: 0,
+      y: 0,
+      radius: 18,
+      speed: 235,
+      hp: 100,
+      maxHp: 100,
+      shield: 0,
+      maxShield: 0,
+      shieldRegenTimer: 0,
+      level: 1,
+      exp: 0,
+      nextExp: 12,
+      invuln: 0,
+      skills: {
+        arc_pulse: 1,
+        void_ring: 0,
+        overcharge: 0,
+        energy_shield: 0,
+        magnet: 0
+      },
+      arcTimer: 0,
+      ringTickTimer: 0,
+      ringPulse: 0
+    };
+
+    bullets = [];
+    enemyBullets = [];
+    enemies = [];
+    gems = [];
+    particles = [];
+    floatingTexts = [];
+
+    // Decorative background rock/void shards in world space
+    landmarks = [];
+    for (let i = 0; i < 60; i++) {
+      landmarks.push({
+        x: (Math.random() - 0.5) * 4000,
+        y: (Math.random() - 0.5) * 4000,
+        size: 18 + Math.random() * 35,
+        rot: Math.random() * Math.PI * 2
+      });
+    }
+
+    document.getElementById('boss-hud').style.display = 'none';
+    updateHUD();
+    updateEquipmentUI();
+  }
+
+  // Spawn Logic
+  let spawnTimer = 0;
+  function handleSpawning(dt) {
+    // Check Boss Spawn at 2:00
+    if (!bossSpawned && elapsedTime >= BOSS_SPAWN_TIME) {
+      bossSpawned = true;
+      spawnBoss();
+      addFloatingText(player.x, player.y - 60, 'WARNING: 공허 군주 출현!', '#ff6b7a');
+      playTone(110, 'sawtooth', 0.8, 0.15, 55);
+      screenShake = 14;
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      // Difficulty scaling
+      const progress = Math.min(elapsedTime / BOSS_SPAWN_TIME, 1.5);
+      spawnTimer = Math.max(0.28, 1.15 - progress * 0.75);
+
+      const batch = 1 + Math.floor(progress * 2.5);
+      for (let i = 0; i < batch; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.hypot(width, height) * 0.58 + 60;
+        const sx = player.x + Math.cos(angle) * dist;
+        const sy = player.y + Math.sin(angle) * dist;
+
+        const roll = Math.random();
+        if (elapsedTime > 55 && roll < 0.22) {
+          spawnEnemy('splitter', sx, sy);
+        } else if (elapsedTime > 25 && roll < 0.48) {
+          spawnEnemy('charger', sx, sy);
+        } else {
+          spawnEnemy('chaser', sx, sy);
+        }
+      }
+    }
+  }
+
+  function spawnEnemy(type, x, y) {
+    const scale = 1 + elapsedTime * 0.008;
+    if (type === 'chaser') {
+      enemies.push({
+        type: 'chaser',
+        x, y,
+        radius: 16,
+        hp: 24 * scale,
+        maxHp: 24 * scale,
+        speed: 95 + Math.random() * 20,
+        damage: 12,
+        exp: 3,
+        color: '#a84360',
+        stroke: '#6f334d',
+        hitFlash: 0,
+        rot: 0
+      });
+    } else if (type === 'charger') {
+      enemies.push({
+        type: 'charger',
+        x, y,
+        radius: 18,
+        hp: 36 * scale,
+        maxHp: 36 * scale,
+        speed: 85,
+        damage: 18,
+        exp: 5,
+        color: '#d97706',
+        stroke: '#78350f',
+        hitFlash: 0,
+        rot: 0,
+        aiState: 'approach', // approach, telegraph, dash
+        stateTimer: 0,
+        dashVx: 0,
+        dashVy: 0
+      });
+    } else if (type === 'splitter') {
+      enemies.push({
+        type: 'splitter',
+        x, y,
+        radius: 24,
+        hp: 55 * scale,
+        maxHp: 55 * scale,
+        speed: 72,
+        damage: 16,
+        exp: 6,
+        color: '#7c3aed',
+        stroke: '#4c1d95',
+        hitFlash: 0,
+        rot: 0
+      });
+    } else if (type === 'mini_splitter') {
+      enemies.push({
+        type: 'mini_splitter',
+        x, y,
+        radius: 12,
+        hp: 16 * scale,
+        maxHp: 16 * scale,
+        speed: 135,
+        damage: 8,
+        exp: 2,
+        color: '#a78bfa',
+        stroke: '#5b21b6',
+        hitFlash: 0,
+        rot: 0
+      });
+    }
+  }
+
+  function spawnBoss() {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 420;
+    const boss = {
+      type: 'boss',
+      x: player.x + Math.cos(angle) * dist,
+      y: player.y + Math.sin(angle) * dist,
+      radius: 48,
+      hp: 2600,
+      maxHp: 2600,
+      speed: 78,
+      damage: 25,
+      exp: 100,
+      color: '#be123c',
+      stroke: '#fda4af',
+      hitFlash: 0,
+      rot: 0,
+      attackTimer: 2.5
+    };
+    enemies.push(boss);
+    document.getElementById('boss-hud').style.display = 'flex';
+  }
+
+  // Particles & Floating Text
+  function spawnParticles(x, y, color, count = 8, speed = 140) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        size: 2.5 + Math.random() * 3.5,
+        color
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = '#edf3ff') {
+    floatingTexts.push({ x, y, text, color, life: 0.85 });
+  }
+
+  // Weapons & Combat
+  function fireArcPulse() {
+    const lv = player.skills.arc_pulse;
+    if (lv <= 0 || enemies.length === 0) return;
+
+    // Sort enemies by distance
+    const sorted = [...enemies].sort((a, b) =>
+      Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y)
+    );
+
+    const projectileCount = Math.min(lv, 5);
+    const dmg = 16 + (lv - 1) * 8;
+    const speed = 520 + lv * 25;
+
+    for (let i = 0; i < projectileCount; i++) {
+      const target = sorted[i % sorted.length];
+      const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+      const spread = (i >= sorted.length) ? (Math.random() - 0.5) * 0.35 : 0;
+      const angle = baseAngle + spread;
+
+      bullets.push({
+        x: player.x + Math.cos(angle) * 20,
+        y: player.y + Math.sin(angle) * 20,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 6 + Math.floor(lv / 3),
+        dmg,
+        life: 1.4,
+        pierce: lv >= 5 ? 2 : 1
+      });
+    }
+    playTone(540, 'triangle', 0.08, 0.04, 240);
+  }
+
+  function damageEnemy(enemy, amount) {
+    enemy.hp -= amount;
+    enemy.hitFlash = 0.09;
+    addFloatingText(
+      enemy.x + (Math.random() - 0.5) * 16,
+      enemy.y - enemy.radius,
+      Math.round(amount),
+      '#ffdf9b'
+    );
+
+    if (enemy.hp <= 0) {
+      const idx = enemies.indexOf(enemy);
+      if (idx !== -1) enemies.splice(idx, 1);
+
+      kills++;
+      spawnParticles(enemy.x, enemy.y, enemy.color, enemy.type === 'boss' ? 35 : 10, enemy.type === 'boss' ? 240 : 130);
+      playTone(180, 'sawtooth', 0.12, 0.05, 70);
+
+      // Drop EXP gem
+      gems.push({
+        x: enemy.x,
+        y: enemy.y,
+        value: enemy.exp,
+        radius: enemy.type === 'boss' ? 11 : 6
+      });
+
+      // Splitter splits into 2 mini splitters
+      if (enemy.type === 'splitter') {
+        for (let k = 0; k < 2; k++) {
+          const offset = (k === 0 ? -1 : 1) * 18;
+          spawnEnemy('mini_splitter', enemy.x + offset, enemy.y + offset);
+        }
+      }
+
+      // Boss Defeated -> Victory!
+      if (enemy.type === 'boss') {
+        bossDefeated = true;
+        document.getElementById('boss-hud').style.display = 'none';
+        triggerEndScreen(true);
+      }
+    }
+  }
+
+  function damagePlayer(amount) {
+    if (player.invuln > 0) return;
+    player.invuln = 0.55;
+    screenShake = 8;
+    playTone(130, 'square', 0.18, 0.09, 60);
+
+    let remaining = amount;
+    if (player.shield > 0) {
+      const absorbed = Math.min(player.shield, remaining);
+      player.shield -= absorbed;
+      remaining -= absorbed;
+      addFloatingText(player.x, player.y - 24, `-${Math.round(absorbed)} SHIELD`, '#a78bfa');
+    }
+    if (remaining > 0) {
+      player.hp = Math.max(0, player.hp - remaining);
+      addFloatingText(player.x, player.y - 38, `-${Math.round(remaining)}`, '#ff6b7a');
+    }
+
+    if (player.hp <= 0) {
+      triggerEndScreen(false);
+    }
+  }
+
+  // Update Loop
+  function update(dt) {
+    if (state !== 'PLAYING') return;
+
+    elapsedTime += dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
+    if (player.invuln > 0) player.invuln -= dt;
+
+    // Shield Regeneration
+    if (player.maxShield > 0 && player.shield < player.maxShield) {
+      const regenRate = 3 + player.skills.energy_shield * 2;
+      player.shield = Math.min(player.maxShield, player.shield + regenRate * dt);
+    }
+
+    // Player Movement
+    let ix = 0, iy = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy);
+      const moveSpeed = player.speed * (1 + player.skills.magnet * 0.07);
+      player.x += (ix / len) * moveSpeed * dt;
+      player.y += (iy / len) * moveSpeed * dt;
+    }
+
+    // Weapon 1: Arc Pulse
+    const hasteMult = Math.pow(0.85, player.skills.overcharge);
+    const arcCooldown = Math.max(0.22, 0.85 * hasteMult);
+    player.arcTimer -= dt;
+    if (player.arcTimer <= 0) {
+      player.arcTimer = arcCooldown;
+      fireArcPulse();
+    }
+
+    // Weapon 2: Void Ring
+    const ringLv = player.skills.void_ring;
+    if (ringLv > 0) {
+      player.ringPulse += dt * 3;
+      player.ringTickTimer -= dt;
+      const ringRadius = 95 + (ringLv - 1) * 24;
+      if (player.ringTickTimer <= 0) {
+        player.ringTickTimer = Math.max(0.25, 0.55 * hasteMult);
+        const ringDmg = 10 + (ringLv - 1) * 7;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (Math.hypot(e.x - player.x, e.y - player.y) <= ringRadius + e.radius) {
+            damageEnemy(e, ringDmg);
+          }
+        }
+      }
+    }
+
+    // Spawning Enemies
+    handleSpawning(dt);
+
+    // Update Player Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) {
+        bullets.splice(i, 1);
+        continue;
+      }
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (Math.hypot(b.x - e.x, b.y - e.y) <= b.radius + e.radius) {
+          spawnParticles(b.x, b.y, '#5de3e8', 4, 80);
+          damageEnemy(e, b.dmg);
+          b.pierce--;
+          if (b.pierce <= 0) {
+            bullets.splice(i, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    // Update Enemy Bullets (from Boss)
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const eb = enemyBullets[i];
+      eb.x += eb.vx * dt;
+      eb.y += eb.vy * dt;
+      eb.life -= dt;
+      if (eb.life <= 0) {
+        enemyBullets.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(eb.x - player.x, eb.y - player.y) <= eb.radius + player.radius) {
+        damagePlayer(eb.dmg);
+        enemyBullets.splice(i, 1);
+      }
+    }
+
+    // Update Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.hitFlash > 0) e.hitFlash -= dt;
+      e.rot += dt * 1.5;
+
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      if (e.type === 'charger') {
+        if (e.aiState === 'approach') {
+          e.x += (dx / dist) * e.speed * dt;
+          e.y += (dy / dist) * e.speed * dt;
+          if (dist < 260) {
+            e.aiState = 'telegraph';
+            e.stateTimer = 0.65;
+            e.dashVx = (dx / dist) * 410;
+            e.dashVy = (dy / dist) * 410;
+          }
+        } else if (e.aiState === 'telegraph') {
+          e.stateTimer -= dt;
+          if (e.stateTimer <= 0) {
+            e.aiState = 'dash';
+            e.stateTimer = 0.45;
+          }
+        } else if (e.aiState === 'dash') {
+          e.x += e.dashVx * dt;
+          e.y += e.dashVy * dt;
+          e.stateTimer -= dt;
+          if (e.stateTimer <= 0) {
+            e.aiState = 'approach';
+          }
+        }
+      } else if (e.type === 'boss') {
+        e.x += (dx / dist) * e.speed * dt;
+        e.y += (dy / dist) * e.speed * dt;
+
+        // Boss radial burst attack
+        e.attackTimer -= dt;
+        if (e.attackTimer <= 0) {
+          e.attackTimer = 2.8;
+          const count = 10;
+          for (let k = 0; k < count; k++) {
+            const ang = (Math.PI * 2 / count) * k + e.rot;
+            enemyBullets.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * 230,
+              vy: Math.sin(ang) * 230,
+              radius: 7,
+              dmg: 16,
+              life: 3.5
+            });
+          }
+          playTone(210, 'sawtooth', 0.25, 0.08, 90);
+        }
+        document.getElementById('boss-fill').style.width = `${Math.max(0, (e.hp / e.maxHp) * 100)}%`;
+      } else {
+        e.x += (dx / dist) * e.speed * dt;
+        e.y += (dy / dist) * e.speed * dt;
+      }
+
+      // Soft separation between enemies
+      for (let j = i - 1; j >= 0; j--) {
+        const other = enemies[j];
+        const sdx = e.x - other.x;
+        const sdy = e.y - other.y;
+        const sdist = Math.hypot(sdx, sdy);
+        const minDist = e.radius + other.radius;
+        if (sdist > 0 && sdist < minDist) {
+          const push = (minDist - sdist) * 0.5;
+          e.x += (sdx / sdist) * push;
+          e.y += (sdy / sdist) * push;
+          other.x -= (sdx / sdist) * push;
+          other.y -= (sdy / sdist) * push;
+        }
+      }
+
+      // Player collision
+      if (Math.hypot(e.x - player.x, e.y - player.y) < e.radius + player.radius) {
+        damagePlayer(e.damage);
+      }
+    }
+
+    // Update EXP Gems
+    const magnetRange = 95 + player.skills.magnet * 55;
+    for (let i = gems.length - 1; i >= 0; i--) {
+      const g = gems[i];
+      const dx = player.x - g.x;
+      const dy = player.y - g.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < magnetRange) {
+        g.x += (dx / (dist || 1)) * 420 * dt;
+        g.y += (dy / (dist || 1)) * 420 * dt;
+      }
+
+      if (dist < player.radius + g.radius + 6) {
+        player.exp += g.value;
+        shardsCollected++;
+        gems.splice(i, 1);
+        playTone(780, 'sine', 0.06, 0.03, 1040);
+
+        if (player.exp >= player.nextExp) {
+          player.exp -= player.nextExp;
+          player.level++;
+          player.nextExp = Math.round(player.nextExp * 1.32 + 6);
+          triggerLevelUp();
+        }
+      }
+    }
+
+    // Update Particles & Floating Texts
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  // Rendering
+  function render() {
+    ctx.save();
+    ctx.fillStyle = '#10182b';
+    ctx.fillRect(0, 0, width, height);
+
+    // Camera transform centered on player
+    const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    const camX = width / 2 - player.x + shakeX;
+    const camY = height / 2 - player.y + shakeY;
+
+    ctx.translate(camX, camY);
+
+    // 1. Infinite Grid Background (matches GDD SVG)
+    const gridSize = 48;
+    const startX = Math.floor((player.x - width / 2) / gridSize) * gridSize;
+    const endX = player.x + width / 2 + gridSize;
+    const startY = Math.floor((player.y - height / 2) / gridSize) * gridSize;
+    const endY = player.y + height / 2 + gridSize;
+
+    ctx.strokeStyle = '#222f47';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = startX; x <= endX; x += gridSize) {
+      ctx.moveTo(x, startY);
+      ctx.lineTo(x, endY);
+    }
+    for (let y = startY; y <= endY; y += gridSize) {
+      ctx.moveTo(startX, y);
+      ctx.lineTo(endX, y);
+    }
+    ctx.stroke();
+
+    // 2. Background Landmarks (Dark floating rocks)
+    ctx.fillStyle = '#1d2940';
+    for (const lm of landmarks) {
+      if (Math.abs(lm.x - player.x) > width || Math.abs(lm.y - player.y) > height) continue;
+      ctx.save();
+      ctx.translate(lm.x, lm.y);
+      ctx.rotate(lm.rot);
+      ctx.beginPath();
+      ctx.moveTo(-lm.size, -lm.size * 0.4);
+      ctx.lineTo(0, -lm.size);
+      ctx.lineTo(lm.size * 0.9, -lm.size * 0.3);
+      ctx.lineTo(lm.size * 0.5, lm.size * 0.8);
+      ctx.lineTo(-lm.size * 0.7, lm.size * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. Player Ambient Glow & Void Ring
+    const grad = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, 190);
+    grad.addColorStop(0, 'rgba(93, 227, 232, 0.24)');
+    grad.addColorStop(1, 'rgba(93, 227, 232, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (player.skills.void_ring > 0) {
+      const ringRadius = 95 + (player.skills.void_ring - 1) * 24;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.65)';
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.08)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -player.ringPulse * 15;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, ringRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. EXP Gems (Void Shards)
+    for (const g of gems) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.fillStyle = '#5de3e8';
+      ctx.shadowColor = '#5de3e8';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, -g.radius);
+      ctx.lineTo(g.radius * 0.75, 0);
+      ctx.lineTo(0, g.radius);
+      ctx.lineTo(-g.radius * 0.75, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5. Enemies
+    for (const e of enemies) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Telegraph line for Charger
+      if (e.type === 'charger' && e.aiState === 'telegraph') {
+        ctx.strokeStyle = 'rgba(255, 184, 107, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(e.dashVx * 0.45, e.dashVy * 0.45);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.rotate(e.rot);
+      ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
+      ctx.strokeStyle = e.stroke;
+      ctx.lineWidth = e.type === 'boss' ? 4 : 2.5;
+
+      // Spiky Void Creature Shape (from GDD SVG)
+      const spikes = e.type === 'boss' ? 12 : (e.type === 'splitter' ? 8 : 6);
+      ctx.beginPath();
+      for (let s = 0; s < spikes * 2; s++) {
+        const r = s % 2 === 0 ? e.radius : e.radius * 0.55;
+        const a = (Math.PI / spikes) * s;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing Core Eye
+      ctx.fillStyle = '#ffbd72';
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 6. Player Ship (Matching GDD Concept Art)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Shield Aura
+    if (player.shield > 0) {
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Dashed Scanner Ring
+    ctx.strokeStyle = 'rgba(97, 229, 237, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Blink on invulnerability
+    if (player.invuln <= 0 || Math.floor(player.invuln * 20) % 2 === 0) {
+      // Antennas
+      ctx.strokeStyle = '#5de3e8';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -18); ctx.lineTo(0, -29);
+      ctx.moveTo(-14, -4); ctx.lineTo(-25, -11);
+      ctx.moveTo(14, -4); ctx.lineTo(25, -11);
+      ctx.stroke();
+
+      // Hull
+      ctx.fillStyle = '#d8faff';
+      ctx.strokeStyle = '#5de3e8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(15, -3);
+      ctx.lineTo(11, 16);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-11, 16);
+      ctx.lineTo(-15, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cockpit Visor
+      ctx.fillStyle = '#14243a';
+      ctx.beginPath();
+      ctx.arc(0, -2, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 7. Bullets
+    for (const b of bullets) {
+      ctx.save();
+      ctx.fillStyle = '#ffdf9b';
+      ctx.shadowColor = '#5de3e8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const eb of enemyBullets) {
+      ctx.save();
+      ctx.fillStyle = '#ff6b7a';
+      ctx.shadowColor = '#ff6b7a';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 9. Floating Damage / Alert Texts
+    ctx.font = 'bold 14px Inter, "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // UI Helpers
+  function formatTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(Math.floor(sec % 60)).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateHUD() {
+    document.getElementById('hp-fill').style.width = `${(player.hp / player.maxHp) * 100}%`;
+    const shieldPct = player.maxShield > 0 ? (player.shield / player.maxShield) * 100 : 0;
+    document.getElementById('shield-fill').style.width = `${shieldPct}%`;
+    document.getElementById('exp-fill').style.width = `${Math.min(100, (player.exp / player.nextExp) * 100)}%`;
+
+    document.getElementById('time-text').textContent = formatTime(elapsedTime);
+    document.getElementById('kill-text').textContent = String(kills).padStart(3, '0');
+    document.getElementById('level-text').textContent = `LEVEL ${String(player.level).padStart(2, '0')}`;
+    document.getElementById('shard-text').textContent = `VOID SHARD × ${shardsCollected}`;
+  }
+
+  function updateEquipmentUI() {
+    const container = document.getElementById('equipment-slots');
+    let html = '<span class="group-label">EQUIPMENT</span>';
+
+    const names = {
+      arc_pulse: ['✦ ARC PULSE', 'weapon'],
+      void_ring: ['◎ VOID RING', 'weapon'],
+      overcharge: ['⚡ HASTE', 'passive'],
+      energy_shield: ['◈ SHIELD', 'passive'],
+      magnet: ['✧ MAGNET', 'passive']
+    };
+
+    for (const [key, [label, cls]] of Object.entries(names)) {
+      const lv = player.skills[key];
+      if (lv > 0) {
+        html += `<span class="badge ${cls}">${label} <span class="lv">Lv.${lv}</span></span>`;
+      }
+    }
+    container.innerHTML = html;
+  }
+
+  function triggerLevelUp() {
+    state = 'LEVELUP';
+    playTone(523.25, 'triangle', 0.12, 0.08);
+    setTimeout(() => playTone(659.25, 'triangle', 0.12, 0.08), 80);
+    setTimeout(() => playTone(783.99, 'triangle', 0.2, 0.08), 160);
+
+    // Filter available upgrades
+    const pool = UPGRADES.filter(u => {
+      if (u.id === 'repair') return true;
+      return (player.skills[u.id] || 0) < u.maxLv;
+    });
+
+    // Pick 3 random options
+    const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+    const cardsEl = document.getElementById('upgrade-cards');
+    cardsEl.innerHTML = '';
+
+    shuffled.forEach(upg => {
+      const curLv = player.skills[upg.id] || 0;
+      const card = document.createElement('div');
+      card.className = 'upgrade-card';
+      card.innerHTML = `
+        <div>
+          <div class="card-type ${upg.type === 'PASSIVE' ? 'passive' : ''}">${upg.type}</div>
+          <div class="card-icon">${upg.icon}</div>
+          <h3 class="card-title">${upg.name}</h3>
+          <div class="card-lv">${upg.id === 'repair' ? 'INSTANT EFFECT' : `LEVEL ${curLv} → ${curLv + 1}`}</div>
+          <p class="card-desc">${upg.getDesc(curLv)}</p>
+        </div>
+      `;
+      card.onclick = () => selectUpgrade(upg.id);
+      cardsEl.appendChild(card);
+    });
+
+    document.getElementById('levelup-screen').classList.remove('hidden');
+  }
+
+  function selectUpgrade(id) {
+    if (id === 'repair') {
+      player.maxHp += 15;
+      player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4);
+    } else {
+      player.skills[id] = (player.skills[id] || 0) + 1;
+      if (id === 'energy_shield') {
+        player.maxShield += 25;
+        player.shield = player.maxShield;
+      }
+    }
+    updateEquipmentUI();
+    updateHUD();
+    document.getElementById('levelup-screen').classList.add('hidden');
+    state = 'PLAYING';
+    lastTime = performance.now();
+  }
+
+  function setPaused(paused) {
+    if (paused) {
+      state = 'PAUSED';
+      document.getElementById('pause-screen').classList.remove('hidden');
+    } else {
+      state = 'PLAYING';
+      document.getElementById('pause-screen').classList.add('hidden');
+      lastTime = performance.now();
+    }
+  }
+
+  function triggerEndScreen(victory) {
+    state = victory ? 'VICTORY' : 'GAMEOVER';
+    const eyebrow = document.getElementById('end-eyebrow');
+    const title = document.getElementById('end-title');
+    const desc = document.getElementById('end-desc');
+
+    if (victory) {
+      eyebrow.textContent = 'SECTOR CLEARED · VICTORY';
+      eyebrow.style.color = '#5de3e8';
+      title.innerHTML = 'VOID <span>CONQUERED</span>';
+      desc.textContent = '공허 군주를 쓰러뜨리고 구역의 균열을 봉인했습니다!';
+      playTone(523, 'triangle', 0.15, 0.1);
+      setTimeout(() => playTone(659, 'triangle', 0.15, 0.1), 120);
+      setTimeout(() => playTone(1046, 'triangle', 0.4, 0.1), 240);
+    } else {
+      eyebrow.textContent = 'MISSION FAILED';
+      eyebrow.style.color = '#ff6b7a';
+      title.innerHTML = 'SIGNAL <span style="color:#ff6b7a">LOST</span>';
+      desc.textContent = '공허의 침식에 의해 탐사 기체가 파괴되었습니다.';
+    }
+
+    document.getElementById('res-time').textContent = formatTime(elapsedTime);
+    document.getElementById('res-kills').textContent = kills;
+    document.getElementById('res-level').textContent = player.level;
+    document.getElementById('end-screen').classList.remove('hidden');
+  }
+
+  // Main Animation Loop
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Button Events
+  document.getElementById('start-btn').onclick = () => {
+    initAudio();
+    resetGame();
+    document.getElementById('start-screen').classList.add('hidden');
+    state = 'PLAYING';
+    lastTime = performance.now();
+  };
+
+  document.getElementById('resume-btn').onclick = () => setPaused(false);
+
+  document.getElementById('restart-btn').onclick = () => {
+    initAudio();
+    resetGame();
+    document.getElementById('end-screen').classList.add('hidden');
+    state = 'PLAYING';
+    lastTime = performance.now();
+  };
+
+  // Initial background render
+  resetGame();
+  render();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
